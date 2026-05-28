@@ -32,23 +32,47 @@ public class App
 
     private static bool SetupCategory()
     {
+        /*
+            PerformanceCounterCategory.Exists(string categoryName);
+                - Determines whether the category is registered on the local computer
+                - Returns true if the category is registered.
+        */
+        // if PerformanceCounterCategory doesn't exists create the "CounterCreationDataCollection"
         if (!PerformanceCounterCategory.Exists("AverageCounter64SampleCategory"))
         {
+            // CounterCreationDataCollection object
             CounterCreationDataCollection counterDataCollection = new CounterCreationDataCollection();
 
             // Counter
-            CounterCreationData averageCount64 = new CounterCreationData();
-            averageCount64.CounterType = PerformanceCounterType.AverageCount64;
-            averageCount64.CounterName = "AverageCounter64Sample";
-            counterDataCollection.Add(averageCount64);
+            CounterCreationData averageCount64 = new CounterCreationData();         // CounterCreationData: "Defines the counter type, name, and Help string for a custom counter"
+            /*
+                AverageCount64
+                    - average counter that shows how many items are processed, on average, during an operation.
+                    - ratio: (items processed/number of operation)
+                    - value: 0x40020500 (like syscall value)
+            */
+            averageCount64.CounterType = PerformanceCounterType.AverageCount64;     // sets the performance counter type of custom counter
+            averageCount64.CounterName = "AverageCounter64Sample";                  // sets the name of the custom counter
+            counterDataCollection.Add(averageCount64);                              // Adds an instance of the "CounterCreationData" class to the collection
 
             // base Counter
             CounterCreationData averageCount64Base = new CounterCreationData();
+            /*
+                AverageBase
+                    - A base counter that is used in the calculation of time or count averages. 
+                    - value: 0x40000200 (like syscall value)
+            */
             averageCount64Base.CounterType = PerformanceCounterType.AverageBase;
             averageCount64Base.CounterName = "AverageCounter64SampleBase";
             counterDataCollection.Add(averageCount64Base);
 
             // Create the category
+            /*
+                PerformanceCounterCategory.Create(string categoryName, string categoryHelp, System.Diagnosits.CounterCreationDataCollection counterData);
+                    - categoryName: Name of the custom performance counter category
+                    - categoryHelp: A description of the custom category
+                    - counterData: CounterCreationDataCollection that specifies the counters to create as part of the new category
+            */
             PerformanceCounterCategory.Create("AverageCounter64SampleCategory",
                 "Demonstrates usage of the AverageCounter64 performance counter type.",
                 PerformanceCounterCategoryType.SingleInstance, counterDataCollection);
@@ -63,40 +87,43 @@ public class App
     }
 
     /*
-        PerformanceCounter(string categoryName, string counterName, boolean, readOnly);
+        PerformanceCounter(string categoryName, string counterName, boolean readOnly);
             - categoryName: Name the performance counter category
             - counterName: Name of the performance counter
             - readOnly: make it "false" to access the counter in read/write mode.
     */
     private static void CreateCounters()
-    {   
+    {
         // Create the counters
         avgCounter64Sample = new PerformanceCounter("AverageCounter64SampleCategory",
             "AverageCounter64Sample",
             false);
-        
+
         avgCounter64SampleBase = new PerformanceCounter("AverageCounter64SampleCategory",
             "AverageCounter64SampleBase",
             false);
-        
+
         avgCounter64Sample.RawValue = 0;
         avgCounter64SampleBase.RawValue = 0;
     }
 
     private static void CollectSamples(ArrayList samplesList)
     {
+        // Create a randum number with a seed
         Random r = new Random(DateTime.Now.Millisecond);
 
         // Loop for the samples
-        for(int i = 0; i < 100; i++)
+        for (int i = 0; i < 100; i++)
         {
+            // get a random number 1 through 9
             int value = r.Next(1, 10);
             Console.Write(i + " = " + value);
 
             avgCounter64Sample.IncrementBy(value);
             avgCounter64SampleBase.Increment();
 
-            if((i%10) == 9)
+            // for every 10th iteration save data to the ArrayList
+            if ((i % 10) == 9)
             {
                 OutputSample(avgCounter64Sample.NextSample());
                 samplesList.Add(avgCounter64Sample.NextSample());
@@ -111,22 +138,22 @@ public class App
 
     private static void CalculateResults(ArrayList samplesList)
     {
-        for(int i = 0; i < (samplesList.Count - 1); i++)
+        for (int i = 0; i < (samplesList.Count - 1); i++)
         {
             // output the sample.
             OutputSample((CounterSample)samplesList[i]);
-            OutputSample((CounterSample)samplesList[i+1]);
+            OutputSample((CounterSample)samplesList[i + 1]);
 
             // Use .NET to calculate the counter value.
             Console.WriteLine(".NET computed counter value = " +
                 CounterSampleCalculator.ComputeCounterValue((CounterSample)samplesList[i]),
-                (CounterSample)samplesList[i+1]);
+                (CounterSample)samplesList[i + 1]);
 
 
             // Calculate the counter value manually.
-            Console.WriteLine("My computed counter value = " + 
+            Console.WriteLine("My computed counter value = " +
                 MyComputeCounterValue((CounterSample)samplesList[i],
-                (CounterSample)samplesList[i+1]));
+                (CounterSample)samplesList[i + 1]));
         }
     }
 
